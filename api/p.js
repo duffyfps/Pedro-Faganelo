@@ -18,8 +18,6 @@ const PCSS = `
 .coupon{margin-top:12px;border:2px dashed var(--gold);border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fffaea}
 .coupon span{font-size:13px;color:#6b5310}.coupon code{display:block;font-size:20px;font-weight:900;letter-spacing:1.5px;color:var(--text)}
 .coupon.plus{margin-top:6px}
-.cwarn{margin-top:8px;border:1px solid #f3b4b4;background:#fdeeee;color:#8a1f1f;border-radius:12px;padding:10px 13px;font-size:13.5px;line-height:1.5}
-.cwarn b{font-weight:800}
 .agewarn{margin-top:8px;border:1px solid #f5d27a;background:#fff6dd;color:#6b4a06;border-radius:12px;padding:9px 13px;font-size:13px;line-height:1.45}
 .pricebox .price small{font-size:16px;font-weight:800;color:#0b7a55;letter-spacing:0}
 .conds{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:7px}.conds li{background:#f4f2ec;border-radius:12px;padding:10px 12px;font-size:14px}.conds li.pix{background:#e3f8f0}.conds li.meli{background:#fff3c4}.conds li.prime{background:#e6f1ff}
@@ -93,7 +91,6 @@ ${pic ? `<meta property="og:image" content="${esc(pic)}"><meta property="og:imag
       const label = codes.length > 1 ? 'Use os cupons juntos no carrinho' : i > 0 ? 'Ou use o cupom' : 'Use o cupom no carrinho';
       return codes.map((c, k) => `<div class="coupon${k ? ' plus' : ''}"><span>${k ? '+ junto com' : label}<code>${esc(c)}</code></span><button onclick="navigator.clipboard.writeText('${esc(c)}');this.textContent='Copiado ✓'">Copiar</button></div>`).join('');
     }).join('')}
-    ${coupons.length ? `<div class="cwarn">⏳ <b>Cupom com uso limitado</b> — pode esgotar a qualquer momento. Se o valor no carrinho não bater com <b>${brl(o.price)}</b>, o cupom já acabou.</div>` : ''}
     <div class="agewarn" id="agewarn" data-t="${esc(String(when || ''))}" data-c="${coupons.length ? 1 : 0}" hidden></div>
     <script>(function(){var e=document.getElementById('agewarn'),t=Date.parse(e.dataset.t);if(!t)return;var h=Math.floor((Date.now()-t)/36e5);if(h<2)return;e.innerHTML='🕒 <b>Publicada há '+(h<48?h+'h':Math.floor(h/24)+' dias')+'</b> — '+(e.dataset.c==='1'?'o preço e o cupom podem ter mudado.':'o preço pode ter mudado.');e.hidden=false})()</script>
     ${d.pix || d.meliPlus || d.prime || d.checkout ? `<ul class="conds">
@@ -109,6 +106,7 @@ ${pic ? `<meta property="og:image" content="${esc(pic)}"><meta property="og:imag
     <ul class="ptrust">
       <li>🛡️ Compra feita direto ${naLoja(p.store)}, com a garantia da loja</li>
       <li>⚡ Preço de oferta: pode mudar ou acabar a qualquer momento</li>
+      ${coupons.length ? '<li>🎟️ Cupons têm uso limitado: se o valor no carrinho não bater, o cupom pode ter esgotado</li>' : ''}
       <li>🎩 Selecionada pela equipe ${esc(SITE())}</li>
     </ul>
     <div class="note">#publicidade · Como afiliados, podemos receber comissão sem custo extra para você.</div>
