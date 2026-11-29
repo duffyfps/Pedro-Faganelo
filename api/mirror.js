@@ -11,7 +11,8 @@ import { shortAmazon } from '../lib/amazonShort.js';
 import { trackShortLink, trackLink, watch, readState, writeState } from '../lib/alerts.js';
 import { inQuietHours } from '../lib/sender.js';
 import { resolveCompetitorLink, createMlLink, sameProduct, mlLinkImage } from '../lib/mlLink.js';
-import { hasWatermark, amazonImage, cleanPhotoUrl } from '../lib/watermark.js';
+import { hasWatermark, amazonImage, amazonPageInfo, cleanPhotoUrl } from '../lib/watermark.js';
+import { looksLikeHook } from '../lib/offers.js';
 import { keepPhoto, keepBuffer } from '../lib/photoStore.js';
 import { isCleanPhoto, pickCleanPhoto, cropBands } from '../lib/cleanPhoto.js';
 import { checkSome } from '../lib/availability.js';
@@ -101,18 +102,27 @@ export default async function handler(req, res) {
           const base = found.get(`amz:${j.asin}`);
           if (base) p = { ...base };
           else {
-            // Sem a API da Amazon: usa título e preço do post + link com a SUA tag
-            if (!process.env.AMAZON_TAG || !j.info.title || !j.info.price) {
-              out.skipped.push(`${j.post.id}: Amazon sem dados`);
+            // Sem a API da Amazon: usa título e preço do post + link com a SUA tag. O que faltar no post
+            // (nome do produto quando o post só traz a chamada; preço "De") vem da página do produto na Amazon.
+            const hookTitle = looksLikeHook(j.info.title);
+            const needPage = !j.info.title || hookTitle || (!j.info.listPrice && Date.now() - started < 30000); // o "De" só se der tempo
+            const pg = needPage ? await amazonPageInfo(j.asin) : null;
+            const title = !j.info.title || hookTitle ? pg?.title : j.info.title;
+            if (hookTitle && !j.info.rawHook) j.info.rawHook = j.info.title; // a "chamada" vira chamada mesmo
+            const price = j.info.price || pg?.price;
+            if (!process.env.AMAZON_TAG || !title || !price) {
+              out.skipped.push(`${j.post.id}: Amazon sem dados${!title ? ' (sem nome do produto)' : ''}`);
               continue;
             }
+            const list = j.info.listPrice || (pg?.listPrice > price * 1.05 ? pg.listPrice : null);
+            if (pg) out.photos = [...(out.photos || []), `${j.post.id}: página da Amazon → ${[!j.info.title || hookTitle ? 'nome' : '', !j.info.listPrice && list ? 'preço De' : ''].filter(Boolean).join(' + ') || 'nada'}`];
             p = {
               id: `amz:${j.asin}`,
               store: 'amazon',
-              title: j.info.title,
+              title,
               image: null,
-              price: j.info.price,
-              listPrice: j.info.listPrice,
+              price,
+              listPrice: list,
               url: amazonLink(j.asin),
             };
           }
