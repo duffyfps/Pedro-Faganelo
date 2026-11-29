@@ -160,7 +160,7 @@ ${joinBox()}`,
         host,
         body: `
 <div class="crumbs"><a href="/">Início</a> / Cupons</div>
-<h1 class="page">🎟️ Cupons de desconto</h1><p class="sub">Ofertas que ficam ainda mais baratas com cupom.</p><div style="margin:0 0 16px;border:1px solid #f5d27a;background:#fff6dd;color:#6b4a06;border-radius:12px;padding:10px 14px;font-size:13.5px;line-height:1.45">🕒 <b>Os cupons podem mudar ou acabar a qualquer momento.</b> Se o valor no carrinho não bater, o cupom pode ter esgotado.</div>
+<h1 class="page">🎟️ Cupons de desconto</h1><p class="sub">Ofertas que ficam ainda mais baratas com cupom.</p><div style="margin:0 0 16px;border:2px solid #e0262f;background:#fdecec;color:#9b1218;border-radius:12px;padding:12px 16px;font-size:14.5px;line-height:1.45">⚠️ <b style="font-weight:900">Corra: os cupons podem acabar a qualquer momento!</b> Se o valor no carrinho não bater, o cupom já esgotou.</div>
 ${grid(list.slice((page - 1) * PER_PAGE, page * PER_PAGE))}
 ${pager('/cupons', page, list.length)}
 ${joinBox()}`,
