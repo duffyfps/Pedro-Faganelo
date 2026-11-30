@@ -18,6 +18,16 @@ export default async function handler(req, res) {
   if (!requirePassword(req, res)) return;
   // Diagnóstico: /api/fotos?check=https://meli.la/xxxx mostra se o robô vê o anúncio no ar
   if (req.query.check) { const debug = []; const st = await mlLinkStatus(String(req.query.check), debug); return res.status(200).json({ status: st, debug }); }
+  // /api/fotos?mllink=<link do produto>: testa a conta de afiliado do ML (gera o meli.la com a sessão + etiqueta)
+  if (req.query.mllink) {
+    const { createMlLink } = await import('../lib/mlLink.js');
+    try {
+      const r = await createMlLink(String(req.query.mllink));
+      return res.status(200).json({ ok: !!r?.url, url: r?.url || null, why: r?.why || null, etiqueta: process.env.ML_MATT_WORD || null });
+    } catch (e) {
+      return res.status(200).json({ ok: false, why: String(e.message).slice(0, 300) });
+    }
+  }
   // /api/fotos?shopee=<link>: testa a conta de afiliado da Shopee (dados do produto + link curto)
   if (req.query.shopee) {
     const { shopeeIds, shopeeProduct, shopeeShortLink, shopeeEnabled } = await import('../lib/shopee.js');
