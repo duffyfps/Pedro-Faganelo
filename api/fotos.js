@@ -23,7 +23,10 @@ export default async function handler(req, res) {
     const { createMlLink } = await import('../lib/mlLink.js');
     try {
       const r = await createMlLink(String(req.query.mllink));
-      return res.status(200).json({ ok: !!r?.url, url: r?.url || null, why: r?.why || null, etiqueta: process.env.ML_MATT_WORD || null });
+      const ck = String(process.env.ML_COOKIE || process.env.ML_COOKIEML_COOKIE || '');
+      // diagnóstico sem mostrar o cookie: tamanho, se tem a sessão (ssid) e como começa/termina
+      const diag = { len: ck.length, ssid: /(^|;\s*)ssid=/.test(ck), user: /(^|;\s*)orguserid=/.test(ck), quebraLinha: /[\r\n]/.test(ck), aspas: /^["']|["']$/.test(ck.trim()), prefixo: /^\s*cookie\s*:/i.test(ck), nomes: ck.split(';').length };
+      return res.status(200).json({ ok: !!r?.url, url: r?.url || null, why: r?.why || null, etiqueta: process.env.ML_MATT_WORD || null, diag });
     } catch (e) {
       return res.status(200).json({ ok: false, why: String(e.message).slice(0, 300) });
     }
