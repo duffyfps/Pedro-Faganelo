@@ -17,16 +17,27 @@ export default async function handler(req, res) {
     // compridas: produto alto ou largo perdia o topo/os lados). Tira a borda branca e deixa uma margem igual em volta.
     const flat = await sharp(Buffer.from(photo)).flatten({ background: '#ffffff' }).toBuffer();
     // Foto sem fundo branco (foto de pessoa, fundo cinza/colorido): preenche o quadrado inteiro, sem margem branca
+    // Só preenche quando é foto "de cena" (fundo colorido nas 4 bordas) e quase quadrada: assim cortar não some
+    // com o produto. Produto no fundo branco que encosta em cima/embaixo (frasco alto) ou nas laterais fica inteiro.
+    const fm0 = await sharp(flat).metadata();
+    const ratio = fm0.width / fm0.height;
     const sm = await sharp(flat).resize(64, 64, { fit: 'fill' }).removeAlpha().raw().toBuffer();
+    const side = { t: [0, 0], b: [0, 0], l: [0, 0], r: [0, 0] };
     let edge = 0, white = 0;
     for (let y = 0; y < 64; y++)
       for (let x = 0; x < 64; x++) {
         if (x > 2 && x < 61 && y > 2 && y < 61) continue;
         const i = (y * 64 + x) * 3;
-        edge++;
-        if (sm[i] > 232 && sm[i + 1] > 232 && sm[i + 2] > 232) white++;
+        const w = sm[i] > 232 && sm[i + 1] > 232 && sm[i + 2] > 232 ? 1 : 0;
+        edge++; white += w;
+        if (y <= 2) { side.t[0]++; side.t[1] += w; }
+        if (y >= 61) { side.b[0]++; side.b[1] += w; }
+        if (x <= 2) { side.l[0]++; side.l[1] += w; }
+        if (x >= 61) { side.r[0]++; side.r[1] += w; }
       }
-    const fill = white / edge < 0.8;
+    const wr = (k) => side[k][1] / side[k][0];
+    const whitePair = (wr('l') > 0.85 && wr('r') > 0.85) || (wr('t') > 0.85 && wr('b') > 0.85);
+    const fill = white / edge < 0.8 && !whitePair && ratio > 0.8 && ratio < 1.25;
     let core = flat;
     try {
       const t = await sharp(flat).trim({ background: '#ffffff', threshold: 18 }).toBuffer();
