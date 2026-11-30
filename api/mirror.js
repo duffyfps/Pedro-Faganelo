@@ -182,10 +182,10 @@ export default async function handler(req, res) {
             const ml = await createMlLink(openUrl);
             // Trava: o produto do link tem que ser o mesmo do post. Se não for, NÃO manda (fica no painel).
             const wrong = ml.url && j.info.title && ml.title && !sameProduct(j.info.title, ml.title);
-            p.url = wrong ? null : ml.url || null;
+            p.url = wrong ? null : ml.url || p.url || null; // sem meli.la: fica o link longo com a etiqueta (ML_AUTO_LINK), se houver
             if (!wrong && ml.images?.length) j.mlImages = ml.images;
             if (!wrong && ml.image && !p.image) p.image = ml.image; // foto oficial do anúncio (reserva) // sem link garantido: fica no painel para você colar o seu
-            out.mlLinks = [...(out.mlLinks || []), wrong ? `produto diferente: "${ml.title.slice(0, 50)}"` : ml.url ? 'meli.la' : `sem link: ${ml.why}`];
+            out.mlLinks = [...(out.mlLinks || []), wrong ? `produto diferente: "${ml.title.slice(0, 50)}"` : ml.url ? 'meli.la' : p.url ? `link com etiqueta (meli.la falhou: ${ml.why})` : `sem link: ${ml.why}`];
             await trackLink('ml', !!ml.url, ml.why).catch(() => {});
           }
         }
