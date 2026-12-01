@@ -3,7 +3,8 @@ import { db } from '../lib/db.js';
 import { profile } from '../lib/related.js';
 import { saveEvents, stats } from '../lib/analytics.js';
 import { requirePassword } from '../lib/auth.js';
-import { layout, card, joinBox, trustRow, catsGrid, catOf, catBySlug, CATEGORIES, esc, GROUP, SITE, hatImg, brand } from '../lib/site.js';
+import { layout, card, joinBox, trustRow, catsGrid, catOf, catBySlug, CATEGORIES, esc, GROUP, SITE, hatImg, brand, brl, img } from '../lib/site.js';
+import { searchStores, storeSearchLinks } from '../lib/storeSearch.js';
 
 const PER_PAGE = 24;
 
@@ -32,6 +33,34 @@ function pager(base, page, total) {
   return `<div class="more">${page > 1 ? `<a class="btn line" href="${base}${sep}pagina=${page - 1}">← Anteriores</a> ` : ''}${
     page < pages ? `<a class="btn red" href="${base}${sep}pagina=${page + 1}">Carregar mais ofertas</a>` : ''
   }</div>`;
+}
+
+// Produto direto da loja (resultado da busca na Amazon/Mercado Livre), com o link de afiliado
+const storeCard = (i) => {
+  const off = i.oldPrice ? Math.round((1 - i.price / i.oldPrice) * 100) : 0;
+  return `<a class="card" href="${esc(i.url)}" target="_blank" rel="nofollow sponsored noopener">
+  <div class="ph"><img loading="lazy" src="${esc(img(i.image))}" alt="${esc(i.title)}" onerror="this.onerror=null;this.src='${brand().icon}';this.classList.add('nofoto')">${off >= 5 ? `<span class="off">-${off}%</span>` : ''}</div>
+  <div class="bd">
+  <div class="st"><span class="store ${i.store === 'ml' ? 'ml' : 'amazon'}">${i.store === 'ml' ? 'Mercado Livre' : 'Amazon'}</span><span>preço agora</span></div>
+  <div class="t">${esc(i.title)}</div>
+  <div class="o">${i.oldPrice ? brl(i.oldPrice) : ''}</div>
+  <div class="p">${brl(i.price)}</div>
+  <div class="sv"></div>
+  <div class="go"><span>Ver na loja</span></div>
+  </div>
+</a>`;
+};
+async function storesBlock(q, found) {
+  const { amazon, ml } = await searchStores(q);
+  const links = storeSearchLinks(q);
+  const mix = [];
+  for (let i = 0; i < 8; i++) { if (ml[i]) mix.push(ml[i]); if (amazon[i]) mix.push(amazon[i]); }
+  const head = found
+    ? `🛍️ Mais opções de “${esc(q)}” nas lojas<small>Direto da Amazon e do Mercado Livre, com o preço de agora</small>`
+    : `🛍️ Encontramos “${esc(q)}” nas lojas<small>Não tem nas ofertas do grupo agora, mas separamos opções direto da Amazon e do Mercado Livre</small>`;
+  return `<div class="sec"><h2>${head}</h2></div>
+${mix.length ? `<div class="grid">${mix.slice(0, 12).map(storeCard).join('')}</div>` : ''}
+<div class="more"><a class="btn line" href="${esc(links.ml)}" target="_blank" rel="nofollow sponsored noopener">Ver tudo no Mercado Livre →</a> <a class="btn line" href="${esc(links.amazon)}" target="_blank" rel="nofollow sponsored noopener">Ver tudo na Amazon →</a></div>`;
 }
 
 const grid = (list) => (list.length ? `<div class="grid">${list.map(card).join('')}</div>` : '<div class="empty">Nenhuma oferta por aqui ainda.</div>');
@@ -147,8 +176,9 @@ ${trustRow()}`,
   <a class="chip ${ate === 50 ? 'on' : ''}" href="${link('ate', ate === 50 ? '' : '50')}">Até R$ 50</a>
   <a class="chip ${ate === 100 ? 'on' : ''}" href="${link('ate', ate === 100 ? '' : '100')}">Até R$ 100</a>
 </div>
-${grid(list.slice((page - 1) * PER_PAGE, page * PER_PAGE))}
+${q && !list.length && req.query.prev === '1' ? '' : grid(list.slice((page - 1) * PER_PAGE, page * PER_PAGE))}
 ${pager(base, page, list.length)}
+${q && page === 1 && req.query.prev === '1' ? await storesBlock(q, list.length > 0) : ''}
 ${joinBox()}`,
       });
     } else if (r === 'cupons') {
