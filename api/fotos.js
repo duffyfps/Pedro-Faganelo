@@ -33,6 +33,22 @@ export default async function handler(req, res) {
     }
   }
   // /api/fotos?shopee=<link>: testa a conta de afiliado da Shopee (dados do produto + link curto)
+  if (req.query.busca) {
+    // Diagnóstico da busca nas lojas
+    const q = String(req.query.busca);
+    const { searchItems } = await import('../lib/amazon.js');
+    const { parseMlList } = await import('../lib/storeSearch.js');
+    const out = {};
+    try { const a = await searchItems({ keywords: q }); out.amazon = { n: a.length, ex: a.slice(0, 2) }; } catch (e) { out.amazon = { erro: String(e.message).slice(0, 300) }; }
+    try {
+      const slug = q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const r = await fetch(`https://lista.mercadolivre.com.br/${slug}`, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', 'Accept-Language': 'pt-BR,pt;q=0.9', Accept: 'text/html' } });
+      const h = await r.text();
+      const i = h.indexOf('poly-card');
+      out.ml = { status: r.status, final: r.url, len: h.length, polycard: (h.match(/poly-card/g) || []).length, n: parseMlList(h).length, amostra: i >= 0 ? h.slice(i, i + 1500) : h.slice(0, 600) };
+    } catch (e) { out.ml = { erro: String(e.message).slice(0, 300) }; }
+    return res.status(200).json(out);
+  }
   if (req.query.shopee) {
     const { shopeeIds, shopeeProduct, shopeeShortLink, shopeeEnabled } = await import('../lib/shopee.js');
     const { followRedirects } = await import('../lib/telegram.js');
