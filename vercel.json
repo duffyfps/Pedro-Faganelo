@@ -55,6 +55,10 @@
     {
       "source": "/p/:code",
       "destination": "/api/p?code=:code"
+    },
+    {
+      "source": "/:code([0-9a-z]{2,5})",
+      "destination": "/api/p?code=:code"
     }
   ]
 }
