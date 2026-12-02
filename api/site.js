@@ -51,16 +51,20 @@ const storeCard = (i) => {
 </a>`;
 };
 async function storesBlock(q, found) {
-  const { amazon, ml } = await searchStores(q);
+  // Produtos com foto/preço das lojas: liga quando a API oficial do Mercado Livre e a da Amazon estiverem ok
+  const { amazon, ml } = process.env.STORE_SEARCH_PRODUCTS === 'true' ? await searchStores(q) : { amazon: [], ml: [] };
   const links = storeSearchLinks(q);
   const mix = [];
   for (let i = 0; i < 8; i++) { if (ml[i]) mix.push(ml[i]); if (amazon[i]) mix.push(amazon[i]); }
-  const head = found
-    ? `🛍️ Mais opções de “${esc(q)}” nas lojas<small>Direto da Amazon e do Mercado Livre, com o preço de agora</small>`
-    : `🛍️ Encontramos “${esc(q)}” nas lojas<small>Não tem nas ofertas do grupo agora, mas separamos opções direto da Amazon e do Mercado Livre</small>`;
+  const head = mix.length
+    ? `🛍️ ${found ? 'Mais opções de' : 'Encontramos'} “${esc(q)}” nas lojas<small>Direto da Amazon e do Mercado Livre, com o preço de agora</small>`
+    : found
+      ? `🔎 Quer mais opções de “${esc(q)}”?<small>Veja todos os resultados direto nas lojas</small>`
+      : `🔎 Procure “${esc(q)}” direto nas lojas<small>Não tem nas ofertas do grupo agora, mas você encontra nas lojas oficiais</small>`;
   return `<div class="sec"><h2>${head}</h2></div>
 ${mix.length ? `<div class="grid">${mix.slice(0, 12).map(storeCard).join('')}</div>` : ''}
-<div class="more"><a class="btn line" href="${esc(links.ml)}" target="_blank" rel="nofollow sponsored noopener">Ver tudo no Mercado Livre →</a> <a class="btn line" href="${esc(links.amazon)}" target="_blank" rel="nofollow sponsored noopener">Ver tudo na Amazon →</a></div>`;
+<div class="stb"><a class="ml" href="${esc(links.ml)}" target="_blank" rel="nofollow sponsored noopener"><b>Mercado Livre</b><span>Ver “${esc(q)}” →</span></a><a class="amz" href="${esc(links.amazon)}" target="_blank" rel="nofollow sponsored noopener"><b>Amazon</b><span>Ver “${esc(q)}” →</span></a></div>
+<style>.stb{display:flex;gap:12px;flex-wrap:wrap;margin:6px 0 22px}.stb a{flex:1 1 220px;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px;border-radius:14px;font-weight:800;text-decoration:none;font-size:15px}.stb a span{font-weight:700;font-size:14px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stb .ml{background:#ffe600;color:#2d3277}.stb .amz{background:#131921;color:#fff}.stb .amz b{color:#ff9900}</style>`;
 }
 
 const grid = (list) => (list.length ? `<div class="grid">${list.map(card).join('')}</div>` : '<div class="empty">Nenhuma oferta por aqui ainda.</div>');
@@ -176,9 +180,9 @@ ${trustRow()}`,
   <a class="chip ${ate === 50 ? 'on' : ''}" href="${link('ate', ate === 50 ? '' : '50')}">Até R$ 50</a>
   <a class="chip ${ate === 100 ? 'on' : ''}" href="${link('ate', ate === 100 ? '' : '100')}">Até R$ 100</a>
 </div>
-${q && !list.length && req.query.prev === '1' ? '' : grid(list.slice((page - 1) * PER_PAGE, page * PER_PAGE))}
+${q && !list.length ? '' : grid(list.slice((page - 1) * PER_PAGE, page * PER_PAGE))}
 ${pager(base, page, list.length)}
-${q && page === 1 && req.query.prev === '1' ? await storesBlock(q, list.length > 0) : ''}
+${q && page === 1 ? await storesBlock(q, list.length > 0) : ''}
 ${joinBox()}`,
       });
     } else if (r === 'cupons') {
