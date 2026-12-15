@@ -4,7 +4,7 @@ import { db } from '../lib/db.js';
 import { getItems, asinFromUrl } from '../lib/amazon.js';
 import { idsFromUrl, affiliateLink } from '../lib/ml.js';
 import { fetchChannel, storeOf, followRedirects, parsePostText } from '../lib/telegram.js';
-import { processProduct } from '../lib/offers.js';
+import { processProduct, LINK_PLACEHOLDER } from '../lib/offers.js';
 import { requireCronKey } from '../lib/auth.js';
 import { sendDue } from '../lib/sender.js';
 import { shortAmazon } from '../lib/amazonShort.js';
@@ -27,6 +27,8 @@ const amazonLink = (asin) =>
 const FIRST_RUN_POSTS = 5;
 
 async function mlData(ids) {
+  // Consulta simples à API pública: se recusar (403), só segue sem enriquecer.
+  // Nunca pausa a geração via navegador por causa disto.
   const h = {};
   if (process.env.ML_ACCESS_TOKEN) h.Authorization = `Bearer ${process.env.ML_ACCESS_TOKEN}`;
   try {
@@ -182,11 +184,14 @@ export default async function handler(req, res) {
             const ml = await createMlLink(openUrl);
             // Trava: o produto do link tem que ser o mesmo do post. Se não for, NÃO manda (fica no painel).
             const wrong = ml.url && j.info.title && ml.title && !sameProduct(j.info.title, ml.title);
-            p.url = wrong ? null : ml.url || p.url || null; // sem meli.la: fica o link longo com a etiqueta (ML_AUTO_LINK), se houver
+            // Ajudante no computador do dono (extensão do Chrome) ligado nos últimos 5 min: sem meli.la aqui,
+            // a oferta espera o ajudante gerar o link (não sai com o link longo, que não abre a página de afiliado)
+            const helperOn = Date.now() - Number((await readState('ml_helper_at').catch(() => 0)) || 0) < 5 * 60000;
+            p.url = wrong ? null : ml.url || (helperOn ? null : p.url) || null; // sem meli.la e sem ajudante: link longo com a etiqueta
             if (!wrong && ml.images?.length) j.mlImages = ml.images;
             if (!wrong && ml.image && !p.image) p.image = ml.image; // foto oficial do anúncio (reserva) // sem link garantido: fica no painel para você colar o seu
             out.mlLinks = [...(out.mlLinks || []), wrong ? `produto diferente: "${ml.title.slice(0, 50)}"` : ml.url ? 'meli.la' : p.url ? `link com etiqueta (meli.la falhou: ${ml.why})` : `sem link: ${ml.why}`];
-            await trackLink('ml', !!ml.url, ml.why).catch(() => {});
+            if (ml.url || !helperOn) await trackLink('ml', !!ml.url, ml.why).catch(() => {});
           }
         }
         // Foto: SEMPRE a foto oficial do anúncio (Mercado Livre ou Amazon). A foto do post pode ter logo/nome de
@@ -280,6 +285,26 @@ export default async function handler(req, res) {
       `nenhum post novo no canal há ${Math.round(idleMin)} minutos (horário de envio). O canal pode ter parado ou mudado de formato.`,
       'o canal voltou a postar e as ofertas estão chegando de novo.');
   } catch {}
+
+  // Ofertas ML pendentes sem link (ex.: pausa antiga): tenta gerar no servidor antes de enviar
+  try {
+    if (Date.now() - started < 30000) {
+      const since = new Date(Date.now() - 40 * 60000).toISOString();
+      const pend = await db.select("offers", "status=eq.pending&needs_link=eq.true&created_at=gte." + since + "&product_id=like.ml:*&select=id,message,product_id,products(url,title)&order=created_at.asc&limit=2");
+      for (const o of pend) {
+        const u = o.products?.url;
+        if (!u || !/^https:\/\/(www|produto)\.mercadolivre\.com\.br\//.test(u)) continue;
+        let target = u;
+        if (u.includes("/social/")) { const r = await resolveCompetitorLink(u); if (r.product) target = r.product; }
+        const ml = await createMlLink(target);
+        if (ml.url) {
+          await db.update("offers", "id=eq." + o.id, { message: String(o.message || "").split(LINK_PLACEHOLDER).join(ml.url), needs_link: false });
+          await db.update("products", "id=eq." + encodeURIComponent(o.product_id), { url: ml.url });
+          out.mlRetry = [...(out.mlRetry || []), o.id + ": meli.la"];
+        } else out.mlRetry = [...(out.mlRetry || []), o.id + ": " + ml.why];
+      }
+    }
+  } catch (e) { out.errors.push("mlRetry: " + e.message.slice(0, 120)); }
 
   try {
     out.whatsapp = await sendDue();
