@@ -290,7 +290,7 @@ export default async function handler(req, res) {
   try {
     if (Date.now() - started < 30000) {
       const since = new Date(Date.now() - 180 * 60000).toISOString();
-      const pend = await db.select("offers", "status=eq.pending&needs_link=eq.true&created_at=gte." + since + "&product_id=like.ml:*&select=id,message,product_id,products(url,title)&order=created_at.asc&limit=2");
+      const pend = await db.select("offers", "status=eq.pending&needs_link=eq.true&created_at=gte." + since + "&product_id=like.ml:*&select=id,message,product_id,score,products(url,title)&order=score.desc&limit=2");
       for (const o of pend) {
         const u = o.products?.url;
         if (!u || !/^https:\/\/(www|produto)\.mercadolivre\.com\.br\//.test(u)) continue;
