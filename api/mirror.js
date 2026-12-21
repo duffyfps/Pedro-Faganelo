@@ -179,8 +179,10 @@ export default async function handler(req, res) {
             url: process.env.ML_AUTO_LINK === 'true' && (ids.item || ids.product) ? affiliateLink(openUrl, openUrl) : null,
           };
           if (!p.title || !p.price) { out.skipped.push(`${j.post.id}: ML sem título/preço`); continue; }
-          // Gera o SEU meli.la pelo gerador oficial de afiliados
-          if (process.env.ML_COOKIE && (ids.item || ids.product)) {
+          // Gera o SEU meli.la pelo gerador oficial de afiliados.
+          // Orçamento da rodada (21/12/2026): se a rodada já passou de 35s, a
+          // oferta entra sem link e gera na fila, para o espelho não travar (504).
+          if (process.env.ML_COOKIE && (ids.item || ids.product) && Date.now() - started < 35000) {
             const ml = await createMlLink(openUrl);
             // Trava: o produto do link tem que ser o mesmo do post. Se não for, NÃO manda (fica no painel).
             const wrong = ml.url && j.info.title && ml.title && !sameProduct(j.info.title, ml.title);
@@ -305,6 +307,7 @@ export default async function handler(req, res) {
         let target = u;
         if (u.includes("/social/")) { const r = await resolveCompetitorLink(u); if (r.product) target = r.product; }
         const ml = await createMlLink(target);
+        if (!String(ml.why || '').startsWith('limite')) await trackLink('ml', !!ml.url, ml.why).catch(() => {});
         if (ml.url) {
           await db.update("offers", "id=eq." + o.id, { message: String(o.message || "").split(LINK_PLACEHOLDER).join(ml.url), needs_link: false });
           await db.update("products", "id=eq." + encodeURIComponent(o.product_id), { url: ml.url });
