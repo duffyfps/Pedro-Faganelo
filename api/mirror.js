@@ -286,11 +286,19 @@ export default async function handler(req, res) {
       'o canal voltou a postar e as ofertas estão chegando de novo.');
   } catch {}
 
-  // Ofertas ML pendentes sem link (ex.: pausa antiga): tenta gerar no servidor antes de enviar
+  // Fila com validade (20/12/2026): pendente sem link há +1h é descartada.
   try {
-    if (Date.now() - started < 30000) {
-      const since = new Date(Date.now() - 180 * 60000).toISOString();
-      const pend = await db.select("offers", "status=eq.pending&needs_link=eq.true&created_at=gte." + since + "&product_id=like.ml:*&select=id,message,product_id,score,products(url,title)&order=score.desc&limit=2");
+    const velhas = await db.select("offers", "status=eq.pending&needs_link=eq.true&created_at=lt." + new Date(Date.now() - 60 * 60000).toISOString() + "&select=id&limit=500");
+    for (const o of velhas) await db.update("offers", "id=eq." + o.id, { status: "rejected" });
+    if (velhas.length) out.filaExpirada = velhas.length;
+  } catch {}
+  // Ofertas ML pendentes sem link: tenta gerar no servidor antes de enviar.
+  // Orçamento de tempo (20/12/2026): só entra se a rodada está rápida e gera
+  // no máximo 1 por rodada, para o espelho nunca estourar o tempo (504).
+  try {
+    if (Date.now() - started < 15000) {
+      const since = new Date(Date.now() - 60 * 60000).toISOString();
+      const pend = await db.select("offers", "status=eq.pending&needs_link=eq.true&created_at=gte." + since + "&product_id=like.ml:*&select=id,message,product_id,score,products(url,title)&order=score.desc&limit=1");
       for (const o of pend) {
         const u = o.products?.url;
         if (!u || !/^https:\/\/(www|produto)\.mercadolivre\.com\.br\//.test(u)) continue;
