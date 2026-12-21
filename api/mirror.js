@@ -155,7 +155,7 @@ export default async function handler(req, res) {
           let ids = j.chain.map(idsFromUrl).find((x) => x.item || x.product) || {};
           let productUrl = null;
           // Link do concorrente cai no perfil social: abre a página e pega o produto em destaque
-          if (!ids.item && !ids.product && process.env.ML_COOKIE) {
+          if (!ids.item && !ids.product && process.env.ML_COOKIE && Date.now() - started < 30000) {
             const r = await resolveCompetitorLink(j.chain.at(-1));
             if (r.product) { productUrl = r.product; ids = idsFromUrl(r.product); }
             else out.mlLinks = [...(out.mlLinks || []), `produto: ${r.why}`];
@@ -217,7 +217,8 @@ export default async function handler(req, res) {
           out.photos = [...(out.photos || []), `${j.post.id}: sem foto da loja; post ${wm.wm === false ? 'limpo' : wm.why} → ${p.image ? (cut ? 'foto do post sem o selo' : 'foto do post') : 'sem foto'}`];
         }
         // Foto com banner/texto (ex.: "O ÚNICO GIGANTE NO TAMANHO"): troca por uma do anúncio só com o produto no fundo branco
-        if (p.image && p.store === 'ml') {
+        // Orçamento da rodada (21/12/2026): conferências opcionais de foto só com tempo de sobra.
+        if (p.image && p.store === 'ml' && Date.now() - started < 25000) {
           const alts = [...(j.mlImages || []), j.post.altImage].filter((u) => u && u !== p.image);
           if (alts.length && (await isCleanPhoto(p.image)) === false) {
             const better = await pickCleanPhoto(alts);
@@ -225,7 +226,7 @@ export default async function handler(req, res) {
           }
         }
         // Foto com tarja de texto na borda (ex.: "Creme Firmador Pele Seca" na lateral): recorta só o produto
-        if (p.image) {
+        if (p.image && Date.now() - started < 20000) {
           try {
             const crop = await cropBands(p.image);
             if (crop) {
